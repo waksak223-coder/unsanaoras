@@ -523,8 +523,8 @@
             ? "Arcade unlock requires the hosted Cloudflare service."
             : response.status === 503
             ? "Arcade unlock service is not configured."
-            : response.status === 404
-              ? "Arcade unlock service is not deployed."
+            : response.status === 404 || response.status === 405
+              ? "Arcade verifier isn't deployed. Redeploy with Wrangler."
               : "Arcade unlock service is unavailable.";
           timerStatus.className = "tool-status ringing";
           return;

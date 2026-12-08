@@ -340,6 +340,20 @@
       -webkit-mask: radial-gradient(circle, transparent 0 79%, #000 81%);
     }
 
+    .clock-number {
+      position: absolute;
+      z-index: 1;
+      color: var(--clock-marker);
+      font-size: 9px;
+      font-weight: bold;
+      line-height: 1;
+      text-shadow: 0 0 5px var(--clock-marker);
+    }
+    .clock-number.twelve { top: 10px; left: 50%; transform: translateX(-50%); }
+    .clock-number.three { top: 50%; right: 10px; transform: translateY(-50%); }
+    .clock-number.six { bottom: 10px; left: 50%; transform: translateX(-50%); }
+    .clock-number.nine { top: 50%; left: 10px; transform: translateY(-50%); }
+
     .clock-face::after {
       position: absolute;
       z-index: 3;
