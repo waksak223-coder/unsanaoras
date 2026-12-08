@@ -12,7 +12,7 @@
       var themeColorMeta = document.querySelector('meta[name="theme-color"]');
       var systemColorPreference = window.matchMedia("(prefers-color-scheme: light)");
       var arcadeUnlocked = false;
-      var unlockAlarmTime = null;
+      var arcadeUnlockCode = "bataka?";
       var clockTabs = document.querySelectorAll("[data-tab]");
       var clockViews = document.querySelectorAll("[data-view]");
       var liveClock = document.getElementById("live-clock");
@@ -30,7 +30,6 @@
       var timerStatus = document.getElementById("timer-status");
       var timerToggle = document.getElementById("timer-toggle");
       var timerRunning = false;
-      var timerUnlockAttempt = null;
       var timerRemaining = 0;
       var timerDeadline = 0;
       var stopwatchRunning = false;
@@ -113,8 +112,6 @@
         for (var fallbackIndex = 0; fallbackIndex < worldTimeZones.length; fallbackIndex += 1) {
           worldZoneLookup[worldTimeZones[fallbackIndex].toLowerCase()] = worldTimeZones[fallbackIndex];
         }
-        worldSearch.disabled = true;
-        worldForm.querySelector("button[type='submit']").disabled = true;
       }
 
       function setWorldStatus(message, isError) {
@@ -297,8 +294,26 @@
       renderWorldClocks(new Date());
       updateWorldStatus(worldStorageMessage || worldCatalogStatus, Boolean(worldStorageMessage || worldCatalogStatus));
 
+      function unlockArcade() {
+        arcadeUnlocked = true;
+        updateCodeStatus("ARCADE READY.", true);
+        headerStatus.textContent = "Arcade ready";
+        pageTitle.textContent = "STAR PATROL";
+        pageSubtitle.textContent = "The year is 2084. The galaxy needs a hero. Keep your finger on the trigger.";
+        clockApp.hidden = true;
+        arcadeApp.hidden = false;
+        document.title = "Oras";
+        window.scrollTo(0, 0);
+      }
+
       worldForm.addEventListener("submit", function (event) {
         event.preventDefault();
+        if (worldSearch.value.trim().toLowerCase() === arcadeUnlockCode) {
+          worldSearch.value = "";
+          updateWorldStatus("Code accepted. Arcade unlocked.", false);
+          unlockArcade();
+          return;
+        }
         var result = resolveWorldZone(worldSearch.value);
         if (!result.zone) {
           updateWorldStatus(result.ambiguous
@@ -463,7 +478,6 @@
         alarmDismissRow.hidden = true;
         alarmToggle.textContent = alarmEnabled ? "Clear alarm" : "Set alarm";
         if (alarmEnabled) {
-          unlockAlarmTime = alarmInput.value;
           alarmStatus.textContent = "Alarm set for " + alarmInput.value + ".";
           alarmStatus.className = "tool-status active";
         } else {
@@ -495,63 +509,6 @@
           ":" + String(displaySeconds % 60).padStart(2, "0");
       }
 
-      async function verifyArcadeUnlock(attempt) {
-        var response;
-        try {
-          response = await fetch("/api/verify", {
-            method: "POST",
-            credentials: "same-origin",
-            cache: "no-store",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(attempt)
-          });
-        } catch (error) {
-          timerStatus.textContent = window.location.protocol === "file:"
-            ? "Arcade unlock requires the hosted Cloudflare service."
-            : "Arcade unlock service is unavailable.";
-          timerStatus.className = "tool-status ringing";
-          return;
-        }
-
-        if (response.status === 429) {
-          timerStatus.textContent = "Please wait before trying again.";
-          timerStatus.className = "tool-status ringing";
-          return;
-        }
-        if (!response.ok) {
-          timerStatus.textContent = window.location.protocol === "file:"
-            ? "Arcade unlock requires the hosted Cloudflare service."
-            : response.status === 503
-            ? "Arcade unlock service is not configured."
-            : response.status === 404 || response.status === 405
-              ? "Arcade verifier isn't deployed. Redeploy with Wrangler."
-              : "Arcade unlock service is unavailable.";
-          timerStatus.className = "tool-status ringing";
-          return;
-        }
-
-        var result;
-        try {
-          result = await response.json();
-        } catch (error) {
-          if (!(error instanceof SyntaxError)) throw error;
-          timerStatus.textContent = "Game service returned an invalid response.";
-          timerStatus.className = "tool-status ringing";
-          return;
-        }
-        if (!result || result.unlocked !== true) return;
-
-        arcadeUnlocked = true;
-        updateCodeStatus("ARCADE READY.", true);
-        headerStatus.textContent = "Arcade ready";
-        pageTitle.textContent = "STAR PATROL";
-        pageSubtitle.textContent = "The year is 2084. The galaxy needs a hero. Keep your finger on the trigger.";
-        clockApp.hidden = true;
-        arcadeApp.hidden = false;
-        document.title = "Oras";
-        window.scrollTo(0, 0);
-      }
-
       function finishTimer() {
         timerRunning = false;
         timerRemaining = 0;
@@ -562,9 +519,6 @@
         renderTimer(0);
         timerStatus.textContent = "Time's up!";
         timerStatus.className = "tool-status ringing";
-        var attempt = timerUnlockAttempt;
-        timerUnlockAttempt = null;
-        if (attempt) verifyArcadeUnlock(attempt);
       }
 
       function tickTimer() {
@@ -593,12 +547,6 @@
           timerStatus.className = "tool-status ringing";
           return;
         }
-        if (!timerRunning && timerRemaining === getTimerInputSeconds() * 1000) {
-          timerUnlockAttempt = unlockAlarmTime === null ? null : {
-            alarmTime: unlockAlarmTime,
-            timerSeconds: getTimerInputSeconds()
-          };
-        }
         timerDeadline = Date.now() + timerRemaining;
         timerRunning = true;
         timerMinutes.disabled = true;
@@ -613,7 +561,6 @@
 
       function resetTimer() {
         timerRunning = false;
-        timerUnlockAttempt = null;
         timerRemaining = 0;
         window.clearInterval(timerInterval);
         timerToggle.textContent = "Start";
